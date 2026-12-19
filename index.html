@@ -36,6 +36,14 @@
   .link{background:none;border:none;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline}
   #hintText{text-align:center;font-weight:900;font-size:18px;min-height:28px;padding-top:4px}
   #hintText.hidden{visibility:hidden}
+  [hidden]{display:none !important}
+  #donePanel{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:14px 12px calc(18px + env(safe-area-inset-bottom))}
+  #doneTitle{font-size:18px;font-weight:900}
+  #doneNext{font-size:15px;font-weight:700;color:var(--muted)}
+  #doneNext .cd{display:block;font-size:34px;font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.15}
+  #doneNext small{display:block;font-size:12px}
+  #donePanel .btns{display:flex;gap:8px;margin-top:4px}
+  #donePanel .pill{font-size:15px;padding:9px 16px}
   main{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:4px}
   #board{display:grid;gap:6px}
   .row{display:flex;gap:6px;justify-content:center}
@@ -123,6 +131,14 @@
 
 <main><div id="board"></div></main>
 <div id="keyboard" class="wrap"></div>
+<div id="donePanel" class="wrap" hidden>
+  <div id="doneTitle"></div>
+  <div id="doneNext">Next word in<span class="cd"></span><small>new word at midnight, Thailand time</small></div>
+  <div class="btns">
+    <button class="pill" id="doneResult">See the word</button>
+    <button class="pill" id="donePractice">🎲 Practice</button>
+  </div>
+</div>
 <div id="toast"></div>
 
 <!-- Welcome / gift message -->
@@ -174,7 +190,7 @@
   <button class="big-btn alt" id="speakBtn" hidden>🔊 Hear it in Thai</button>
   <button class="big-btn" id="shareBtn">Share result</button>
   <button class="big-btn alt" id="againBtn">🎲 Practice another word</button>
-  <p class="center" id="nextWrap" style="margin-bottom:0">Next daily word in <span id="countdown"></span><br><small style="color:var(--muted)">new word at midnight, Thailand time 🇹🇭</small></p>
+  <p class="center" id="nextWrap" style="margin-bottom:0">Next daily word in <span id="countdown" class="cd"></span><br><small style="color:var(--muted)">new word at midnight, Thailand time</small></p>
 </dialog>
 
 <!-- Stats + phrasebook -->
@@ -346,7 +362,21 @@ function render(){
   renderHint();
   renderBoard();
   paintKeys();
+  renderDone();
   sizeTiles();
+}
+// Once a game is finished, the keyboard is swapped for a panel with the
+// countdown to the next daily word.
+function renderDone(){
+  const done = G.over;
+  $('#keyboard').hidden = done;
+  $('#donePanel').hidden = !done;
+  if (!done) return;
+  const n = G.guesses.length;
+  $('#doneTitle').textContent = G.won ? `🎉 Solved in ${n}/${CONFIG.maxGuesses}` : `The word was ${G.word.word}`;
+  $('#doneNext').hidden = G.mode !== 'daily';
+  $('#donePractice').textContent = G.mode === 'daily' ? '🎲 Practice' : '🎲 Another word';
+  tick();
 }
 function renderHint(){
   const show = G.hintUsed || G.over;
@@ -463,9 +493,9 @@ function submit(){
     if (won){
       tiles.forEach((t, i) => setTimeout(() => { t.classList.remove('flip'); t.classList.add('bounce'); }, i * 90));
       toast(PRAISE[Math.min(G.guesses.length, PRAISE.length) - 1], 1800);
-      renderHint(); setTimeout(showResult, 1800);
+      renderHint(); setTimeout(() => { renderDone(); showResult(); }, 1800);
     } else if (lost){
-      toast(G.word.word, 2200); renderHint(); setTimeout(showResult, 1900);
+      toast(G.word.word, 2200); renderHint(); setTimeout(() => { renderDone(); showResult(); }, 1900);
     } else if (G.guesses.length === 3 && !G.hintUsed){
       toast('Stuck? Try the 💡 hint');
     }
@@ -509,7 +539,6 @@ function showStats(){
 }
 
 /* ---------- result ---------- */
-let cdTimer;
 function showResult(){
   const w = G.word, n = G.guesses.length, last = G.guesses[n - 1];
   $('#resTitle').textContent = G.won ? '🎉 ' + PRAISE[Math.min(n, PRAISE.length) - 1].split(' (')[0] : 'Mai pen rai! 😌';
@@ -526,14 +555,21 @@ function showResult(){
   $('#resNote').hidden = !notes.length;
   $('#speakBtn').hidden = !thaiVoice();
   $('#nextWrap').hidden = G.mode !== 'daily';
-  clearInterval(cdTimer); tick(); cdTimer = setInterval(tick, 1000);
+  tick();
   if (!$('#resultDlg').open) $('#resultDlg').showModal();
 }
+// Runs every second: updates every countdown on the page, and moves on to
+// the new daily word at midnight Thailand time.
 function tick(){
   const s = Math.max(0, Math.floor((nextThMidnight() - Date.now()) / 1000));
-  $('#countdown').textContent = [s / 3600, s % 3600 / 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
-  if (G.mode === 'daily' && todayIndex() !== G.day){ $('#resultDlg').close(); startDaily(); }
+  const txt = [s / 3600, s % 3600 / 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
+  document.querySelectorAll('.cd').forEach(el => el.textContent = txt);
+  if (G && G.mode === 'daily' && todayIndex() !== G.day){
+    if ($('#resultDlg').open) $('#resultDlg').close();
+    startDaily();
+  }
 }
+setInterval(tick, 1000);
 function shareText(){
   const w = G.word, icon = { correct: '🟩', present: '🟨', absent: '⬜' };
   const grid = G.guesses.map(g => score(g, w).map((s, i) => (w.gaps.has(i) ? ' ' : '') + icon[s]).join('')).join('\n');
@@ -565,7 +601,8 @@ function toast(msg, ms = 1300){
 }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
-$('#resultDlg').addEventListener('close', () => clearInterval(cdTimer));
+$('#doneResult').onclick = showResult;
+$('#donePractice').onclick = startPractice;
 $('#helpBtn').onclick = () => $('#helpDlg').showModal();
 $('#statsBtn').onclick = showStats;
 $('#hintBtn').onclick = () => { if (G.over) return; G.hintUsed = true; saveDaily(); renderHint(); };
