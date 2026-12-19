@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kham · a daily Thai word game</title>
+<meta name="theme-color" content="#fbf6ec">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐘</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#fbf6ec; --ink:#2b2118; --muted:#857a6b; --line:#ddd2c1; --tile:#fffdf8;
+    --correct:#2f9e6b; --present:#e0a22c; --absent:#9a9184; --key:#ebe2d2;
+    --accent:#c2410c; --size:58px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:Nunito,"Noto Sans Thai",system-ui,sans-serif;
+    display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .wrap{max-width:520px;width:100%;margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line)}
+  h1{margin:0;font-size:26px;font-weight:900;display:flex;align-items:baseline;gap:8px}
+  h1 .th{font-family:"Noto Sans Thai",sans-serif;color:var(--accent)}
+  h1 small{font-size:11px;color:var(--muted);font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+  .icon-btn{background:none;border:1.5px solid var(--line);border-radius:999px;width:38px;height:38px;font-size:17px;cursor:pointer;color:var(--ink);font-weight:900;font-family:inherit}
+  #bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px 2px;font-size:14px;color:var(--muted);font-weight:800}
+  #bar .btns{display:flex;gap:6px}
+  .pill{background:var(--tile);border:1.5px solid var(--line);border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;font-weight:800;color:var(--ink);cursor:pointer}
+  .pill:disabled{opacity:.45;cursor:default}
+  .link{background:none;border:none;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline}
+  #hintText{text-align:center;font-weight:900;font-size:18px;min-height:28px;padding-top:4px}
+  #hintText.hidden{visibility:hidden}
+  main{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:4px}
+  #board{display:grid;gap:6px}
+  .row{display:flex;gap:6px;justify-content:center}
+  .row .gap{width:calc(var(--size) * .22)}
+  .tile{
+    width:var(--size);height:var(--size);border:2px solid var(--line);background:var(--tile);
+    display:flex;align-items:center;justify-content:center;border-radius:8px;
+    font-size:calc(var(--size) * .5);font-weight:900;user-select:none;
+  }
+  .tile.filled{border-color:#a99d89;animation:pop .1s ease}
+  .tile.correct,.tile.present,.tile.absent{color:#fff}
+  .tile.correct{background:var(--correct);border-color:var(--correct)}
+  .tile.present{background:var(--present);border-color:var(--present)}
+  .tile.absent{background:var(--absent);border-color:var(--absent)}
+  .tile.flip{animation:flip .5s ease}
+  .tile.bounce{animation:bounce .5s ease}
+  .row.shake{animation:shake .45s}
+  @keyframes pop{50%{transform:scale(1.1)}}
+  @keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+  @keyframes bounce{0%,100%{transform:translateY(0)}40%{transform:translateY(-22px)}70%{transform:translateY(4px)}}
+  @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+
+  #keyboard{padding:6px 6px calc(10px + env(safe-area-inset-bottom))}
+  .krow{display:flex;gap:5px;justify-content:center;margin-bottom:7px}
+  .key{flex:1;max-width:44px;height:54px;border:none;border-radius:6px;background:var(--key);font:inherit;font-weight:900;font-size:16px;cursor:pointer;color:var(--ink);padding:0;touch-action:manipulation}
+  .key.wide{flex:1.5;max-width:68px;font-size:12px}
+  .key.correct{background:var(--correct);color:#fff}
+  .key.present{background:var(--present);color:#fff}
+  .key.absent{background:var(--absent);color:#fff}
+  .half{flex:.5;max-width:22px}
+
+  #toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:50;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+  .toast{background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-weight:800;font-size:15px;transition:opacity .3s}
+
+  dialog{border:none;border-radius:18px;padding:22px 22px 18px;width:min(420px,92vw);max-height:88dvh;background:#fffdf8;color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  dialog::backdrop{background:rgba(43,33,24,.45)}
+  dialog h2{margin:0 0 10px;font-size:22px;font-weight:900}
+  dialog p,dialog li{line-height:1.45;font-size:15px}
+  dialog ul{padding-left:20px;margin:8px 0}
+  .close{position:absolute;top:10px;right:12px;background:none;border:none;font-size:24px;cursor:pointer;color:var(--muted)}
+  .th-font{font-family:"Noto Sans Thai",sans-serif}
+  .mini{display:flex;gap:4px;margin:6px 0}
+  .mini .tile{--size:34px}
+  .center{text-align:center}
+  .big-btn{display:block;width:100%;margin-top:10px;padding:12px;border:none;border-radius:12px;background:var(--correct);color:#fff;font:inherit;font-weight:900;font-size:16px;cursor:pointer}
+  .big-btn.alt{background:var(--key);color:var(--ink)}
+
+  .reveal{text-align:center;padding:6px 0 4px}
+  .reveal .emoji{font-size:46px;line-height:1}
+  .reveal .thai{font-family:"Noto Sans Thai",sans-serif;font-size:52px;font-weight:700;color:var(--accent);line-height:1.5}
+  .reveal .roman{font-size:20px;font-weight:900;letter-spacing:.12em}
+  .reveal .say{color:var(--muted);font-weight:700;margin-top:2px}
+  .note{background:#f4ecdd;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:12px}
+  .tones{font-size:12px;color:var(--muted);margin-top:6px}
+  #countdown{font-variant-numeric:tabular-nums;font-weight:900}
+
+  .stats{display:flex;justify-content:space-around;text-align:center;margin:6px 0 14px}
+  .stats b{display:block;font-size:28px;font-weight:900}
+  .stats span{font-size:12px;color:var(--muted);font-weight:700}
+  .dist-row{display:flex;align-items:center;gap:6px;margin:3px 0;font-weight:800;font-size:13px}
+  .dist-bar{background:var(--absent);color:#fff;padding:2px 6px;text-align:right;border-radius:4px;min-width:22px}
+  .dist-bar.hl{background:var(--correct)}
+  .book{list-style:none;padding:0;margin:6px 0 0;max-height:220px;overflow:auto}
+  .book li{display:flex;align-items:center;gap:10px;padding:6px 2px;border-bottom:1px solid #eee4d4}
+  .book .th-font{font-size:20px;color:var(--accent);min-width:80px}
+  .book small{color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <button class="icon-btn" id="helpBtn" aria-label="How to play">?</button>
+  <h1><span class="th">คำ</span> Kham <small>Thai word</small></h1>
+  <button class="icon-btn" id="statsBtn" aria-label="Stats and phrasebook">📊</button>
+</header>
+
+<div id="bar" class="wrap">
+  <span id="label"></span>
+  <span class="btns">
+    <button class="pill" id="hintBtn">💡 Hint</button>
+    <button class="pill" id="practiceBtn">🎲 Practice</button>
+  </span>
+</div>
+<div id="hintText" class="wrap hidden"></div>
+
+<main><div id="board"></div></main>
+<div id="keyboard" class="wrap"></div>
+<div id="toast"></div>
+
+<!-- Welcome / gift message -->
+<dialog id="welcomeDlg">
+  <div class="center">
+    <div style="font-size:44px">🐘🌴🍜</div>
+    <h2 id="welcomeTitle"></h2>
+    <p id="welcomeMsg"></p>
+    <p>Every day there's a new Thai word to guess, spelled the way it <b>sounds</b>. Once you've got it, you'll see how it's written in Thai.</p>
+  </div>
+  <button class="big-btn" id="welcomeGo">Chok dee! Let's play 🍀</button>
+</dialog>
+
+<!-- How to play -->
+<dialog id="helpDlg">
+  <button class="close" data-close aria-label="Close">×</button>
+  <h2>How to play</h2>
+  <p>Guess the Thai word in 6 tries. Type it the way it sounds, in English letters.</p>
+  <div class="mini"><div class="tile correct">G</div><div class="tile">O</div><div class="tile">O</div><div class="tile">N</div><div class="tile">G</div></div>
+  <p style="margin-top:0"><b>Green</b>: right letter, right spot.</p>
+  <div class="mini"><div class="tile">S</div><div class="tile present">O</div><div class="tile">M</div></div>
+  <p style="margin-top:0"><b>Yellow</b>: in the word, wrong spot.</p>
+  <div class="mini"><div class="tile">C</div><div class="tile">H</div><div class="tile absent">A</div></div>
+  <p style="margin-top:0"><b>Grey</b>: not in the word.</p>
+  <h2 style="font-size:18px;margin-top:14px">How we spell Thai</h2>
+  <ul>
+    <li>Like on menus and signs: <b>KHAO</b>, <b>GAI</b>, <b>PHAD THAI</b>, <b>KOH</b>.</li>
+    <li>Long sounds are often doubled: <b>DEE</b>, <b>MOO</b>, <b>HAAD</b>.</li>
+    <li><b>KH, PH, TH</b> are breathy k / p / t. A soft k sounds like <b>G</b> (GAI, GOONG).</li>
+    <li>Phrases have gaps between words. Just type the letters.</li>
+    <li>Common other spellings count too (SAWATDEE works for SAWASDEE).</li>
+    <li>Stuck? Tap <b>💡 Hint</b> to see the meaning in English.</li>
+  </ul>
+</dialog>
+
+<!-- Result -->
+<dialog id="resultDlg">
+  <button class="close" data-close aria-label="Close">×</button>
+  <h2 class="center" id="resTitle"></h2>
+  <div class="center" id="resSub" style="color:var(--muted);font-weight:700"></div>
+  <div class="reveal">
+    <div class="emoji" id="resEmoji"></div>
+    <div class="thai" id="resThai"></div>
+    <div class="roman" id="resRoman"></div>
+    <div class="say"><span id="resSay"></span> · “<span id="resEn"></span>”</div>
+    <div class="tones">tone marks: á high · à low · â falling · ǎ rising · a mid</div>
+  </div>
+  <div class="note" id="resNote" hidden></div>
+  <button class="big-btn alt" id="speakBtn" hidden>🔊 Hear it in Thai</button>
+  <button class="big-btn" id="shareBtn">Share result</button>
+  <button class="big-btn alt" id="againBtn">🎲 Practice another word</button>
+  <p class="center" id="nextWrap" style="margin-bottom:0">Next daily word in <span id="countdown"></span><br><small style="color:var(--muted)">new word at midnight, Thailand time 🇹🇭</small></p>
+</dialog>
+
+<!-- Stats + phrasebook -->
+<dialog id="statsDlg">
+  <button class="close" data-close aria-label="Close">×</button>
+  <h2>Your stats</h2>
+  <div class="stats">
+    <div><b id="stPlayed">0</b><span>Played</span></div>
+    <div><b id="stWin">0</b><span>Win %</span></div>
+    <div><b id="stStreak">0</b><span>Streak</span></div>
+    <div><b id="stMax">0</b><span>Best</span></div>
+  </div>
+  <div id="dist"></div>
+  <h2 style="font-size:18px;margin-top:16px">Phrasebook <span class="th-font" style="color:var(--accent)">สมุดคำ</span></h2>
+  <ul class="book" id="book"></ul>
+</dialog>
+
+<script>
+/* ============================================================
+   EDIT HERE: the gift message and settings
+   ============================================================ */
+const CONFIG = {
+  friendName: "Jari & friends",          // shown in the welcome message
+  giftMessage: "A little Thai word for every day, until your next trip. Have fun!",
+  startDate: "2026-12-26",          // the day "Daily word #1" appears (YYYY-MM-DD)
+  maxGuesses: 6,
+};
+
+/* ============================================================
+   EDIT HERE: the word list
+   word  = spelling the player types (spaces = gaps between words)
+   alt   = other accepted spellings (must have the same number of letters)
+   en    = English meaning (the hint)
+   th    = Thai script, revealed at the end
+   say   = pronunciation with tone marks
+   note  = optional fun fact shown at the end
+   ============================================================ */
+const WORDS = [
+  { word:"NAM",        en:"water",            emoji:"💧", th:"น้ำ",        say:"náam",          note:"Starts lots of drinks: nam som (orange juice), nam manao (lime juice)." },
+  { word:"NAM KHAENG", en:"ice",              emoji:"🧊", th:"น้ำแข็ง",     say:"náam khǎeng",   note:"Literally “hard water”." },
+  { word:"GOONG",      en:"shrimp",           emoji:"🦐", th:"กุ้ง",        say:"kûng",          note:"As in tom yum goong!" },
+  { word:"GAI",        en:"chicken",          emoji:"🐔", th:"ไก่",         say:"kài",           note:"Careful: khai (ไข่) means egg." },
+  { word:"KHAO",       en:"rice",             emoji:"🍚", th:"ข้าว",        say:"khâao",         note:"“Kin khao” (eat rice) just means “have a meal”." },
+  { word:"DEE",        alt:["DII"], en:"good", emoji:"👍", th:"ดี",          say:"dii" },
+  { word:"SAWASDEE",   alt:["SAWATDEE","SAWADDEE"], en:"hello", emoji:"👋", th:"สวัสดี", say:"sà-wàt-dii", note:"Add “krub” (men) or “ka” (women) at the end to be polite." },
+  { word:"LA GON",     alt:["LA KON"], en:"goodbye", emoji:"👋", th:"ลาก่อน", say:"laa kàwn", note:"Thais often just say “bye bye” (บ๊ายบาย) too!" },
+  { word:"KHOB KHUN",  alt:["KHOP KHUN"], en:"thank you", emoji:"🙏", th:"ขอบคุณ", say:"khàawp khun", note:"Khob khun krub / khob khun ka." },
+  { word:"MAI PEN RAI",en:"no worries",       emoji:"😌", th:"ไม่เป็นไร",   say:"mâi pen rai",   note:"Never mind / it's fine: the unofficial Thai motto." },
+  { word:"AROI",       alt:["AROY"], en:"delicious", emoji:"😋", th:"อร่อย", say:"à-ròi",        note:"Aroi mak! = very delicious!" },
+  { word:"PHET",       alt:["PHED"], en:"spicy", emoji:"🌶️", th:"เผ็ด",       say:"phèt",          note:"Mai phet = not spicy. Phet nit noi = a little spicy." },
+  { word:"MOO",        en:"pork",             emoji:"🐷", th:"หมู",         say:"mǔu",           note:"As in moo ping, grilled pork skewers." },
+  { word:"NUEA",       alt:["NEUA"], en:"beef", emoji:"🐄", th:"เนื้อ",       say:"núea" },
+  { word:"PLA",        en:"fish",             emoji:"🐟", th:"ปลา",         say:"plaa" },
+  { word:"KHAI",       en:"egg",              emoji:"🥚", th:"ไข่",         say:"khài",          note:"Khai dao = fried egg (literally “star egg”)." },
+  { word:"CHA",        en:"tea",              emoji:"🍵", th:"ชา",          say:"chaa",          note:"Cha yen = Thai iced tea." },
+  { word:"KAFAE",      alt:["GAFAE"], en:"coffee", emoji:"☕", th:"กาแฟ",     say:"kaa-fae" },
+  { word:"BIA",        en:"beer",             emoji:"🍺", th:"เบียร์",       say:"bia" },
+  { word:"TALAY",      en:"sea",              emoji:"🌊", th:"ทะเล",        say:"thá-lee",       note:"Ahaan talay = seafood." },
+  { word:"HAAD",       alt:["HAAT"], en:"beach", emoji:"🏖️", th:"หาด",       say:"hàat" },
+  { word:"KOH",        en:"island",           emoji:"🏝️", th:"เกาะ",        say:"kò",            note:"As in Koh Samui, Koh Phi Phi, Koh Tao…" },
+  { word:"TUK TUK",    en:"three-wheeled taxi", emoji:"🛺", th:"ตุ๊กตุ๊ก",   say:"túk-túk" },
+  { word:"SANUK",      en:"fun",              emoji:"🎉", th:"สนุก",        say:"sà-nùk" },
+  { word:"SABAI",      alt:["SABAY"], en:"relaxed / comfy", emoji:"😎", th:"สบาย", say:"sà-baai", note:"Sabai sabai = easygoing, chilled out." },
+  { word:"MAI",        en:"no / not",         emoji:"❌", th:"ไม่",         say:"mâi" },
+  { word:"CHAI",       en:"yes / that's right", emoji:"✅", th:"ใช่",        say:"châi" },
+  { word:"HONG NAM",   en:"bathroom",         emoji:"🚻", th:"ห้องน้ำ",     say:"hâwng náam",    note:"Literally “water room”." },
+  { word:"TAO RAI",    en:"how much?",        emoji:"💰", th:"เท่าไหร่",    say:"thâo-rài" },
+  { word:"PAENG",      en:"expensive",        emoji:"💸", th:"แพง",         say:"phaeng",        note:"Paeng mak! = too expensive!" },
+  { word:"KRUB",       alt:["KRAP","KHAP"], en:"polite ending (men)", emoji:"🙇‍♂️", th:"ครับ", say:"khráp" },
+  { word:"KHA",        en:"polite ending (women)", emoji:"🙇‍♀️", th:"ค่ะ",   say:"khâ" },
+  { word:"MAK",        en:"very / a lot",     emoji:"➕", th:"มาก",         say:"mâak" },
+  { word:"CHANG",      en:"elephant",         emoji:"🐘", th:"ช้าง",        say:"cháang",        note:"Also a famous Thai beer." },
+  { word:"MAEW",       alt:["MAEO"], en:"cat", emoji:"🐱", th:"แมว",         say:"maeo",          note:"It sounds like a meow!" },
+  { word:"MAA",        en:"dog",              emoji:"🐶", th:"หมา",         say:"mǎa" },
+  { word:"MAMUANG",    en:"mango",            emoji:"🥭", th:"มะม่วง",      say:"má-mûang" },
+  { word:"KHAO NIAO",  alt:["KHAO NIEW"], en:"sticky rice", emoji:"🍙", th:"ข้าวเหนียว", say:"khâao nǐao", note:"Khao niao mamuang = mango sticky rice." },
+  { word:"PHAD THAI",  alt:["PHAT THAI"], en:"Thai fried noodles", emoji:"🍜", th:"ผัดไทย", say:"phàt thai" },
+  { word:"TOM YUM",    alt:["TOM YAM"], en:"hot & sour soup", emoji:"🍲", th:"ต้มยำ", say:"tôm yam" },
+  { word:"SOM TAM",    alt:["SOM TUM"], en:"papaya salad", emoji:"🥗", th:"ส้มตำ", say:"sôm tam" },
+  { word:"NUENG",      alt:["NEUNG"], en:"one", emoji:"1️⃣", th:"หนึ่ง",      say:"nùeng" },
+  { word:"SONG",       en:"two",              emoji:"2️⃣", th:"สอง",         say:"sǎawng" },
+  { word:"SAAM",       en:"three",            emoji:"3️⃣", th:"สาม",         say:"sǎam" },
+  { word:"HIW",        alt:["HIU"], en:"hungry", emoji:"🤤", th:"หิว",        say:"hǐw",           note:"Hiw khao = hungry (for food)." },
+  { word:"RON",        en:"hot (weather)",    emoji:"🥵", th:"ร้อน",        say:"ráwn" },
+  { word:"FARANG",     en:"foreigner (also guava!)", emoji:"🧳", th:"ฝรั่ง", say:"fà-ràng" },
+  { word:"CHOK DEE",   alt:["CHOK DII"], en:"good luck", emoji:"🍀", th:"โชคดี", say:"chôhk dii" },
+  { word:"CHON KAEW",  alt:["CHON GAEW"], en:"cheers!", emoji:"🍻", th:"ชนแก้ว", say:"chon kâew",  note:"Literally “bump glasses”." },
+];
+
+/* ============================================================
+   Game code: no need to edit below
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const norm = s => s.toUpperCase().replace(/[^A-Z]/g, '');
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+function gapSet(word){
+  const s = new Set(); let n = 0;
+  for (const ch of word.toUpperCase()){ if (ch === ' ') s.add(n); else if (/[A-Z]/.test(ch)) n++; }
+  return s;
+}
+const LIST = WORDS.map(w => {
+  const letters = norm(w.word);
+  return { ...w, letters, gaps: gapSet(w.word), alts: (w.alt || []).map(norm).filter(a => a.length === letters.length) };
+});
+
+function mulberry32(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const ORDER = (() => { const r = mulberry32(20261219); const a = [...LIST.keys()]; for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })();
+
+// Days are counted in Thailand time (UTC+7, no daylight saving), so every
+// player, wherever they are, gets the same word and the switch happens at
+// midnight in Thailand.
+const TH_OFFSET = 7 * 3600e3;
+const thDayNum = (t = Date.now()) => Math.floor((t + TH_OFFSET) / 864e5);
+const START = (() => { const [y, m, d] = CONFIG.startDate.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 864e5); })();
+const todayIndex = () => Math.max(0, thDayNum() - START);
+const nextThMidnight = () => (thDayNum() + 1) * 864e5 - TH_OFFSET;
+const dailyWordIdx = di => ORDER[di % LIST.length];
+
+let G = null, busy = false;
+
+function evaluate(guess, answer){
+  const res = Array(answer.length).fill('absent'), counts = {};
+  for (let i = 0; i < answer.length; i++){
+    if (guess[i] === answer[i]) res[i] = 'correct';
+    else counts[answer[i]] = (counts[answer[i]] || 0) + 1;
+  }
+  for (let i = 0; i < answer.length; i++){
+    if (res[i] !== 'correct' && counts[guess[i]] > 0){ res[i] = 'present'; counts[guess[i]]--; }
+  }
+  return res;
+}
+const score = (guess, w) => (guess === w.letters || w.alts.includes(guess)) ? Array(guess.length).fill('correct') : evaluate(guess, w.letters);
+
+/* ---------- game setup ---------- */
+function newGame(mode, idx, day){
+  return { mode, idx, day, word: LIST[idx], guesses: [], current: '', over: false, won: false, hintUsed: false };
+}
+function startDaily(){
+  const di = todayIndex(), idx = dailyWordIdx(di);
+  G = newGame('daily', idx, di);
+  const saved = store.get('kham-daily');
+  if (saved && saved.day === di && saved.word === G.word.word){
+    Object.assign(G, { guesses: saved.guesses, over: saved.over, won: saved.won, hintUsed: saved.hintUsed });
+  }
+  render();
+  if (G.over) setTimeout(showResult, 500);
+}
+function startPractice(){
+  const avoid = new Set([dailyWordIdx(todayIndex()), G && G.idx]);
+  let idx, tries = 0;
+  do { idx = Math.floor(Math.random() * LIST.length); } while (avoid.has(idx) && ++tries < 50);
+  G = newGame('practice', idx, null);
+  render();
+}
+function saveDaily(){
+  if (G.mode !== 'daily') return;
+  store.set('kham-daily', { day: G.day, word: G.word.word, guesses: G.guesses, over: G.over, won: G.won, hintUsed: G.hintUsed });
+}
+
+/* ---------- rendering ---------- */
+function render(){
+  const lab = $('#label');
+  if (G.mode === 'daily'){ lab.textContent = `Daily word #${G.day + 1}`; $('#practiceBtn').textContent = '🎲 Practice'; }
+  else { lab.innerHTML = 'Practice · <button class="link" id="backDaily">today\'s word</button>'; $('#backDaily').onclick = startDaily; $('#practiceBtn').textContent = '🎲 Another'; }
+  renderHint();
+  renderBoard();
+  paintKeys();
+  sizeTiles();
+}
+function renderHint(){
+  const show = G.hintUsed || G.over;
+  const h = $('#hintText');
+  h.textContent = G.word.en;
+  h.classList.toggle('hidden', !show);
+  $('#hintBtn').disabled = show;
+}
+function renderBoard(){
+  const b = $('#board'); b.innerHTML = '';
+  const w = G.word;
+  for (let r = 0; r < CONFIG.maxGuesses; r++){
+    const row = document.createElement('div'); row.className = 'row';
+    const guess = G.guesses[r];
+    const st = guess ? score(guess, w) : null;
+    for (let i = 0; i < w.letters.length; i++){
+      if (w.gaps.has(i)){ const g = document.createElement('div'); g.className = 'gap'; row.appendChild(g); }
+      const t = document.createElement('div'); t.className = 'tile';
+      if (guess){ t.textContent = guess[i]; t.classList.add(st[i]); }
+      row.appendChild(t);
+    }
+    b.appendChild(row);
+  }
+  updateCurrentRow();
+}
+const rowEl = r => $('#board').children[r];
+const tilesOf = r => [...rowEl(r).querySelectorAll('.tile')];
+function updateCurrentRow(popLast){
+  const r = G.guesses.length;
+  if (G.over || r >= CONFIG.maxGuesses) return;
+  tilesOf(r).forEach((t, i) => {
+    const ch = G.current[i] || '';
+    t.textContent = ch;
+    t.classList.toggle('filled', !!ch);
+    if (popLast && i === G.current.length - 1){ t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; }
+  });
+}
+function sizeTiles(){
+  const w = G.word, cols = w.letters.length, gaps = w.gaps.size;
+  const availW = Math.min(window.innerWidth, 520) - 24;
+  const byW = (availW - (cols - 1 + gaps) * 6) / (cols + gaps * .22);
+  const availH = window.innerHeight - 340;
+  const byH = (availH - (CONFIG.maxGuesses - 1) * 6) / CONFIG.maxGuesses;
+  const size = Math.max(26, Math.floor(Math.min(62, byW, byH)));
+  document.documentElement.style.setProperty('--size', size + 'px');
+}
+
+/* ---------- keyboard ---------- */
+const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+function buildKeyboard(){
+  const kb = $('#keyboard');
+  ROWS.forEach((letters, ri) => {
+    const row = document.createElement('div'); row.className = 'krow';
+    if (ri === 1) row.appendChild(Object.assign(document.createElement('div'), { className: 'half' }));
+    if (ri === 2) row.appendChild(mkKey('ENTER', 'Enter', true));
+    for (const ch of letters) row.appendChild(mkKey(ch, ch));
+    if (ri === 2) row.appendChild(mkKey('BACK', '⌫', true));
+    if (ri === 1) row.appendChild(Object.assign(document.createElement('div'), { className: 'half' }));
+    kb.appendChild(row);
+  });
+}
+function mkKey(code, label, wide){
+  const b = document.createElement('button');
+  b.className = 'key' + (wide ? ' wide' : ''); b.textContent = label; b.dataset.key = code;
+  b.addEventListener('click', () => { onKey(code); b.blur(); });
+  return b;
+}
+function paintKeys(){
+  const rank = { absent: 1, present: 2, correct: 3 }, best = {};
+  G.guesses.forEach(g => score(g, G.word).forEach((s, i) => { if (!best[g[i]] || rank[s] > rank[best[g[i]]]) best[g[i]] = s; }));
+  document.querySelectorAll('.key').forEach(k => {
+    k.classList.remove('correct', 'present', 'absent');
+    if (best[k.dataset.key]) k.classList.add(best[k.dataset.key]);
+  });
+}
+document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Enter'){ e.preventDefault(); onKey('ENTER'); }
+  else if (e.key === 'Backspace') onKey('BACK');
+  else if (/^[a-z]$/i.test(e.key)) onKey(e.key.toUpperCase());
+});
+
+/* ---------- play ---------- */
+const PRAISE = ['Yod yiam! (ยอดเยี่ยม, excellent!)', 'Geng mak! (เก่งมาก, so clever!)', 'Dee mak! (ดีมาก, very good!)', 'Sanuk! (สนุก, fun!)', 'Dee! (ดี, good!)', 'Phew! Chok dee! 🍀'];
+
+function onKey(k){
+  if (!G || G.over || busy) return;
+  const len = G.word.letters.length;
+  if (k === 'ENTER') return submit();
+  if (k === 'BACK'){ G.current = G.current.slice(0, -1); return updateCurrentRow(); }
+  if (/^[A-Z]$/.test(k) && G.current.length < len){ G.current += k; updateCurrentRow(true); }
+}
+function submit(){
+  const len = G.word.letters.length, r = G.guesses.length;
+  if (G.current.length < len){
+    const row = rowEl(r); row.classList.remove('shake'); row.offsetHeight; row.classList.add('shake');
+    return toast(`Needs ${len} letters`);
+  }
+  const guess = G.current, st = score(guess, G.word);
+  G.guesses.push(guess); G.current = '';
+  const won = st.every(s => s === 'correct'), lost = !won && G.guesses.length >= CONFIG.maxGuesses;
+  if (won || lost){ G.over = true; G.won = won; }
+  saveDaily();
+  if (G.over){ recordStats(); addToBook(G.word.word); }
+
+  busy = true;
+  const tiles = tilesOf(r);
+  tiles.forEach((t, i) => setTimeout(() => {
+    t.classList.add('flip');
+    setTimeout(() => { t.classList.remove('filled'); t.classList.add(st[i]); }, 250);
+  }, i * 220));
+  setTimeout(() => {
+    busy = false; paintKeys();
+    if (won){
+      tiles.forEach((t, i) => setTimeout(() => { t.classList.remove('flip'); t.classList.add('bounce'); }, i * 90));
+      toast(PRAISE[Math.min(G.guesses.length, PRAISE.length) - 1], 1800);
+      renderHint(); setTimeout(showResult, 1800);
+    } else if (lost){
+      toast(G.word.word, 2200); renderHint(); setTimeout(showResult, 1900);
+    } else if (G.guesses.length === 3 && !G.hintUsed){
+      toast('Stuck? Try the 💡 hint');
+    }
+  }, tiles.length * 220 + 300);
+}
+
+/* ---------- stats & phrasebook ---------- */
+function getStats(){ return store.get('kham-stats', { played: 0, wins: 0, streak: 0, maxStreak: 0, dist: Array(CONFIG.maxGuesses).fill(0), lastDay: -1, lastWinDay: -9 }); }
+function recordStats(){
+  if (G.mode !== 'daily') return;
+  const s = getStats();
+  if (s.lastDay === G.day) return;
+  s.played++; s.lastDay = G.day;
+  if (G.won){
+    s.wins++; s.dist[G.guesses.length - 1]++;
+    s.streak = s.lastWinDay === G.day - 1 ? s.streak + 1 : 1;
+    s.maxStreak = Math.max(s.maxStreak, s.streak); s.lastWinDay = G.day;
+  } else s.streak = 0;
+  store.set('kham-stats', s);
+}
+function addToBook(word){
+  const b = store.get('kham-book', []);
+  if (!b.includes(word)){ b.unshift(word); store.set('kham-book', b); }
+}
+function showStats(){
+  const s = getStats();
+  const streak = s.lastWinDay >= todayIndex() - 1 ? s.streak : 0;
+  $('#stPlayed').textContent = s.played;
+  $('#stWin').textContent = s.played ? Math.round(s.wins / s.played * 100) : 0;
+  $('#stStreak').textContent = streak;
+  $('#stMax').textContent = s.maxStreak;
+  const max = Math.max(1, ...s.dist);
+  const hl = G.mode === 'daily' && G.won ? G.guesses.length - 1 : -1;
+  $('#dist').innerHTML = s.dist.map((n, i) =>
+    `<div class="dist-row"><span>${i + 1}</span><div class="dist-bar${i === hl ? ' hl' : ''}" style="width:${Math.max(7, n / max * 100)}%">${n}</div></div>`).join('');
+  const book = store.get('kham-book', []).map(wd => LIST.find(x => x.word === wd)).filter(Boolean);
+  $('#book').innerHTML = book.length
+    ? book.map(w => `<li><span>${w.emoji}</span><span class="th-font">${w.th}</span><span><b>${w.word}</b><br><small>${w.say} · ${w.en}</small></span></li>`).join('')
+    : '<li><small>Words you solve will be collected here.</small></li>';
+  $('#statsDlg').showModal();
+}
+
+/* ---------- result ---------- */
+let cdTimer;
+function showResult(){
+  const w = G.word, n = G.guesses.length, last = G.guesses[n - 1];
+  $('#resTitle').textContent = G.won ? '🎉 ' + PRAISE[Math.min(n, PRAISE.length) - 1].split(' (')[0] : 'Mai pen rai! 😌';
+  $('#resSub').textContent = G.won ? `Solved in ${n}/${CONFIG.maxGuesses}${G.hintUsed ? ' with a hint' : ''}` : 'No worries, here is the word:';
+  $('#resEmoji').textContent = w.emoji;
+  $('#resThai').textContent = w.th;
+  $('#resRoman').textContent = w.word;
+  $('#resSay').textContent = w.say;
+  $('#resEn').textContent = w.en;
+  const notes = [];
+  if (G.won && last !== w.letters) notes.push(`Your spelling <b>${last}</b> counts! We usually write it <b>${w.word}</b>.`);
+  if (w.note) notes.push(w.note);
+  $('#resNote').innerHTML = notes.join('<br>');
+  $('#resNote').hidden = !notes.length;
+  $('#speakBtn').hidden = !thaiVoice();
+  $('#nextWrap').hidden = G.mode !== 'daily';
+  clearInterval(cdTimer); tick(); cdTimer = setInterval(tick, 1000);
+  if (!$('#resultDlg').open) $('#resultDlg').showModal();
+}
+function tick(){
+  const s = Math.max(0, Math.floor((nextThMidnight() - Date.now()) / 1000));
+  $('#countdown').textContent = [s / 3600, s % 3600 / 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
+  if (G.mode === 'daily' && todayIndex() !== G.day){ $('#resultDlg').close(); startDaily(); }
+}
+function shareText(){
+  const w = G.word, icon = { correct: '🟩', present: '🟨', absent: '⬜' };
+  const grid = G.guesses.map(g => score(g, w).map((s, i) => (w.gaps.has(i) ? ' ' : '') + icon[s]).join('')).join('\n');
+  const tag = G.mode === 'daily' ? `#${G.day + 1}` : '(practice)';
+  return `Kham คำ ${tag} ${G.won ? G.guesses.length : 'X'}/${CONFIG.maxGuesses}${G.hintUsed ? ' 💡' : ''}\n${grid}`;
+}
+async function share(){
+  const text = shareText();
+  if (navigator.share && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)){
+    try { await navigator.share({ text }); return; } catch {}
+  }
+  try { await navigator.clipboard.writeText(text); toast('Copied to clipboard'); } catch { toast('Could not copy'); }
+}
+
+/* ---------- speech (only if the device has a Thai voice) ---------- */
+const thaiVoice = () => (window.speechSynthesis && speechSynthesis.getVoices().find(v => /^th/i.test(v.lang))) || null;
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { if ($('#resultDlg').open) $('#speakBtn').hidden = !thaiVoice(); };
+function speak(){
+  const v = thaiVoice(); if (!v) return;
+  const u = new SpeechSynthesisUtterance(G.word.th); u.voice = v; u.lang = v.lang; u.rate = .8;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+
+/* ---------- misc ---------- */
+function toast(msg, ms = 1300){
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  $('#toast').appendChild(t);
+  setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.remove(), 300); }, ms);
+}
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+$('#resultDlg').addEventListener('close', () => clearInterval(cdTimer));
+$('#helpBtn').onclick = () => $('#helpDlg').showModal();
+$('#statsBtn').onclick = showStats;
+$('#hintBtn').onclick = () => { if (G.over) return; G.hintUsed = true; saveDaily(); renderHint(); };
+$('#practiceBtn').onclick = startPractice;
+$('#againBtn').onclick = () => { $('#resultDlg').close(); startPractice(); };
+$('#shareBtn').onclick = share;
+$('#speakBtn').onclick = speak;
+$('#welcomeGo').onclick = () => { store.set('kham-welcomed', true); $('#welcomeDlg').close(); };
+window.addEventListener('resize', () => G && sizeTiles());
+
+buildKeyboard();
+startDaily();
+if (!store.get('kham-welcomed', false)){
+  $('#welcomeTitle').textContent = `Sawasdee, ${CONFIG.friendName}! 👋`;
+  $('#welcomeMsg').textContent = CONFIG.giftMessage;
+  $('#welcomeDlg').showModal();
+}
+</script>
+</body>
+</html>
